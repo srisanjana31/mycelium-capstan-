@@ -3,6 +3,7 @@
     VOID: ".",
     PATH: "~",
     OBSTACLE: "#",
+    SPORE_DEAD_END: "X",
     ANCHOR: "A",
     CAPSTAN: "C",
     BARGE_START: "B",
@@ -16,10 +17,10 @@
       grid: [
         "............",
         ".B~~~#~~~~D.",
-        ".~#~~#~~#~~.",
+        ".~#~~X~~#~~.",
         ".~A~~C~~A~~.",
         ".~~~~#~~~~~.",
-        "..#~~~~~#...",
+        "..#~~~~~X...",
         "............",
       ],
     },
@@ -29,9 +30,9 @@
       grid: [
         "............",
         ".B~~#~~~A~D.",
-        ".~~##~C~~~#.",
+        ".~~##~C~~~X.",
         ".~A~~~#~~~~.",
-        ".~~~#~~~C~~.",
+        ".~~~X~~~C~~.",
         ".#~~~~A~~~~.",
         "............",
       ],
@@ -42,10 +43,10 @@
       grid: [
         "............",
         ".B~A~~#~~~D.",
-        ".~~~C~~~#~~.",
+        ".~~~C~~~X~~.",
         ".~#~~~A~~~~.",
         ".~~~#~~~C~#.",
-        ".~A~~~#~~~~.",
+        ".~A~~~X~~~~.",
         "............",
       ],
     },
@@ -91,7 +92,7 @@
         const nr = r + DIRS[i].dr;
         const nc = c + DIRS[i].dc;
         const ch = this.grid[nr]?.[nc];
-        if (ch && ch !== TILE.VOID && ch !== TILE.OBSTACLE) {
+        if (ch && ch !== TILE.VOID && ch !== TILE.OBSTACLE && ch !== TILE.SPORE_DEAD_END) {
           valid.push(i);
         }
       }
@@ -119,7 +120,7 @@
 
       while (r >= 0 && r < this.grid.length && c >= 0 && c < this.grid[0].length) {
         const ch = this.grid[r][c];
-        if (ch === TILE.VOID || ch === TILE.OBSTACLE) break;
+        if (ch === TILE.VOID || ch === TILE.OBSTACLE || ch === TILE.SPORE_DEAD_END) break;
         cells.push({ r, c });
         if (ch === TILE.ANCHOR || ch === TILE.DESTINATION) {
           connectedAnchor = { r, c, type: ch };
@@ -273,7 +274,8 @@
       const y = r * s;
       const isInteractive =
         ch === TILE.ANCHOR || ch === TILE.CAPSTAN || ch === TILE.DESTINATION;
-      const isBlocked = ch === TILE.VOID || ch === TILE.OBSTACLE;
+      const isBlocked =
+        ch === TILE.VOID || ch === TILE.OBSTACLE || ch === TILE.SPORE_DEAD_END;
 
       const pulse = 0.7 + 0.3 * Math.sin(time * 5);
       ctx.save();
@@ -347,6 +349,18 @@
         ctx.fillStyle = "#b565ff";
         ctx.fillRect(cx - 7, cy - 8, 14, 5);
         ctx.fillRect(cx - 5, cy - 11, 10, 3);
+      } else if (ch === TILE.SPORE_DEAD_END) {
+        // Dormant spore dead-end pod with pulsing warning aura
+        const pulse = 0.55 + 0.45 * Math.sin(time * 2.8);
+        ctx.fillStyle = `rgba(255, 92, 122, ${0.22 * pulse})`;
+        ctx.fillRect(x + 4, y + 4, s - 8, s - 8);
+        ctx.fillStyle = "#2a1222";
+        ctx.fillRect(x + 9, y + 11, s - 18, s - 18);
+        ctx.fillStyle = "#ff5c7a";
+        ctx.fillRect(cx - 5, cy - 6, 10, 6);
+        ctx.fillRect(cx - 3, cy - 9, 6, 3);
+        ctx.fillStyle = `rgba(255, 180, 195, ${pulse})`;
+        ctx.fillRect(cx - 2, cy - 4, 2, 2);
       } else if (ch === TILE.ANCHOR) {
         const pulse = 0.65 + 0.35 * Math.sin(time * 3);
         ctx.fillStyle = `rgba(181, 101, 255, ${0.22 * pulse})`;
@@ -427,7 +441,7 @@
       return false;
     }
     const ch = currentGrid[r][c];
-    return ch !== TILE.VOID && ch !== TILE.OBSTACLE;
+    return ch !== TILE.VOID && ch !== TILE.OBSTACLE && ch !== TILE.SPORE_DEAD_END;
   }
 
   function isInteractive(r, c) {
@@ -509,7 +523,12 @@
     if (!bargePos || gameView.hidden || isPaused || isHauling) return false;
     const nr = bargePos.r + dr;
     const nc = bargePos.c + dc;
-    if (!isWalkable(nr, nc)) return false;
+    if (!isWalkable(nr, nc)) {
+      if (currentGrid[nr]?.[nc] === TILE.SPORE_DEAD_END) {
+        hudBargeStatus.textContent = "Spore Dead-End!";
+      }
+      return false;
+    }
 
     const current = getTileCurrent(nr, nc);
     if (current && current.dr === -dr && current.dc === -dc && !isCellCoveredByLinkedChain(nr, nc)) {
