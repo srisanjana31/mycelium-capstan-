@@ -130,6 +130,37 @@
       }
       return { cells, connectedAnchor };
     }
+
+    getNetworkStatus() {
+      const connectedAnchors = new Set();
+      let linkedCapstans = 0;
+      let totalAnchors = 0;
+
+      for (let r = 0; r < this.grid.length; r++) {
+        for (let c = 0; c < this.grid[r].length; c++) {
+          if (this.grid[r][c] === TILE.ANCHOR) totalAnchors++;
+        }
+      }
+
+      for (const cap of this.capstans.values()) {
+        const { connectedAnchor } = this.getChain(cap);
+        if (connectedAnchor) {
+          linkedCapstans++;
+          if (connectedAnchor.type === TILE.ANCHOR) {
+            connectedAnchors.add(this.key(connectedAnchor.r, connectedAnchor.c));
+          }
+        }
+      }
+
+      return {
+        connectedAnchors,
+        totalAnchors,
+        linkedCapstans,
+        totalCapstans: this.capstans.size,
+        isNetworkValid:
+          this.capstans.size > 0 && linkedCapstans === this.capstans.size,
+      };
+    }
   }
   class GridRenderer {
     constructor(canvas, tileSize = 48) {
@@ -179,6 +210,24 @@
 
     drawHyphaeChains(ctx, network, s, time) {
       const pulse = 0.65 + 0.35 * Math.sin(time * 4);
+      const status = network.getNetworkStatus();
+
+      // Highlight connected vs disconnected anchors
+      for (let r = 0; r < network.grid.length; r++) {
+        for (let c = 0; c < network.grid[r].length; c++) {
+          if (network.grid[r][c] === TILE.ANCHOR) {
+            const isLinked = status.connectedAnchors.has(network.key(r, c));
+            ctx.save();
+            ctx.strokeStyle = isLinked
+              ? `rgba(56, 246, 210, ${0.9 * pulse})`
+              : "rgba(181, 101, 255, 0.45)";
+            ctx.lineWidth = isLinked ? 2.5 : 1.5;
+            ctx.strokeRect(c * s + 6, r * s + 6, s - 12, s - 12);
+            ctx.restore();
+          }
+        }
+      }
+
       for (const cap of network.capstans.values()) {
         const { cells, connectedAnchor } = network.getChain(cap);
         const startX = cap.c * s + s / 2;
@@ -191,8 +240,8 @@
 
           ctx.save();
           ctx.strokeStyle = connectedAnchor
-            ? `rgba(56, 246, 210, ${0.85 * pulse})`
-            : `rgba(245, 184, 65, ${0.55 * pulse})`;
+            ? `rgba(56, 246, 210, ${0.88 * pulse})`
+            : `rgba(255, 92, 122, ${0.65 * pulse})`;
           ctx.lineWidth = connectedAnchor ? 3 : 2;
           ctx.setLineDash([6, 4]);
           ctx.lineDashOffset = -time * 18;
@@ -205,7 +254,7 @@
 
         // Direction indicator on capstan
         const dir = DIRS[cap.dirIndex];
-        ctx.fillStyle = connectedAnchor ? "#38f6d2" : "#f5b841";
+        ctx.fillStyle = connectedAnchor ? "#38f6d2" : "#ff5c7a";
         ctx.fillRect(
           startX + dir.dc * 12 - 3,
           startY + dir.dr * 12 - 3,
@@ -386,10 +435,15 @@
       (tile === TILE.CAPSTAN && hyphaeNetwork?.getCapstan(bargePos.r, bargePos.c)) ||
       (selTile === TILE.CAPSTAN && hyphaeNetwork?.getCapstan(selectedTile.r, selectedTile.c));
 
+    const netStatus = hyphaeNetwork ? hyphaeNetwork.getNetworkStatus() : null;
     if (activeCap) {
       const chain = hyphaeNetwork.getChain(activeCap);
-      const linkText = chain.connectedAnchor ? "Linked" : "No Link";
-      hudCapstanStatus.textContent = `${DIRS[activeCap.dirIndex].name} • ${linkText}`;
+      const linkText = chain.connectedAnchor ? "Valid" : "Invalid";
+      hudCapstanStatus.textContent = `${DIRS[activeCap.dirIndex].name} • ${linkText} (${netStatus.connectedAnchors.size}/${netStatus.totalAnchors})`;
+    } else if (netStatus) {
+      hudCapstanStatus.textContent = netStatus.isNetworkValid
+        ? `All Linked (${netStatus.connectedAnchors.size}/${netStatus.totalAnchors})`
+        : `Idle (${netStatus.connectedAnchors.size}/${netStatus.totalAnchors})`;
     } else {
       hudCapstanStatus.textContent = "Idle";
     }
