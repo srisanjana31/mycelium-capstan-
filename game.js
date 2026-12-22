@@ -36,14 +36,15 @@
     },
     2: {
       depth: "DEPTH 02",
-      name: "Spore-Veil Chasm",
+      name: "THE SPLIT CURRENTS",
+      hint: "Dual-Lane Puzzle: Press TAB or click a barge to switch. Align both Capstans (C) and time Red/Amber/Cyan barriers to dock both barges!",
       grid: [
         "............",
-        ".B~1#~~~A~D.",
-        ".~~##~C~~~X.",
-        ".~A~2~#~~~~.",
-        ".~~~X~3~C~~.",
-        ".#~~~~A~~~~.",
+        ".B~1C~~A~3D.",
+        ".~#~~X~~~#~.",
+        ".~A~~2~~C~A.",
+        ".~X~~~#~~~~.",
+        ".B~3~C~A~1D.",
         "............",
       ],
     },
@@ -196,7 +197,7 @@
       this.canvas.height = rows * this.tileSize;
     }
 
-    render(grid, time, bargeRenderPos, hoverTile, selectedTile, network) {
+    render(grid, time, barges, activeBargeIndex, hoverTile, selectedTile, network) {
       const ctx = this.ctx;
       const s = this.tileSize;
       const rows = grid.length;
@@ -225,8 +226,10 @@
         this.drawTileHighlight(ctx, grid, selectedTile, s, time, true);
       }
 
-      if (bargeRenderPos) {
-        this.drawBarge(ctx, bargeRenderPos.c * s, bargeRenderPos.r * s, s, time);
+      if (Array.isArray(barges)) {
+        barges.forEach((b, idx) => {
+          this.drawBarge(ctx, b.renderPos.c * s, b.renderPos.r * s, s, time, idx === activeBargeIndex);
+        });
       }
     }
 
@@ -433,19 +436,20 @@
       }
     }
 
-    drawBarge(ctx, x, y, s, time) {
+    drawBarge(ctx, x, y, s, time, isActive = true) {
       const bob = Math.sin(time * 3) * 2;
+      if (isActive) {
+        ctx.strokeStyle = "rgba(56, 246, 210, 0.75)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 5, y + 9 + bob, s - 10, s - 16);
+      }
       ctx.fillStyle = "#173c4d";
       ctx.fillRect(x + 8, y + 12 + bob, s - 16, s - 22);
-      ctx.fillStyle = "#38f6d2";
+      ctx.fillStyle = isActive ? "#38f6d2" : "#28a894";
       ctx.fillRect(x + 12, y + 15 + bob, s - 24, s - 28);
       // Spore lantern core
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(x + s / 2 - 3, y + s / 2 - 3 + bob, 6, 6);
-    if (hudBarrierStatus) {
-      const phase = BARRIER_PHASES[barrierPhaseIndex];
-      hudBarrierStatus.textContent = phase.name;
-      hudBarrierStatus.style.color = phase.color;
     }
   }
 
@@ -471,6 +475,8 @@
   let currentLevelId = 1;
   let currentGrid = [];
   let hyphaeNetwork = null;
+  let barges = [];
+  let activeBargeIndex = 0;
   let bargePos = null;
   let bargeRenderPos = null;
   let hoverTile = null;
@@ -518,10 +524,13 @@
     hudMoves.textContent = String(moveCount);
     if (!bargePos) return;
     const tile = currentGrid[bargePos.r]?.[bargePos.c];
-    if (tile === TILE.DESTINATION) {
-      hudBargeStatus.textContent = "Extracted!";
+    if (areAllBargesDocked()) {
+      hudBargeStatus.textContent = "All Extracted!";
       if (hudObjective) hudObjective.textContent = "Dock Reached!";
       triggerVictory();
+    } else if (tile === TILE.DESTINATION) {
+      hudBargeStatus.textContent = `Barge ${activeBargeIndex + 1} Docked`;
+      if (hudObjective) hudObjective.textContent = "Dock Remaining";
     } else if (isHauling) {
       hudBargeStatus.textContent = "Hauling...";
     } else if (tile === TILE.ANCHOR) {
@@ -623,6 +632,9 @@
     }
 
     bargePos = { r: nr, c: nc };
+    if (barges[activeBargeIndex]) {
+      barges[activeBargeIndex].pos = bargePos;
+    }
     moveCount += 1;
     if (isInteractive(nr, nc)) {
       selectedTile = { r: nr, c: nc };
@@ -645,15 +657,31 @@
     return true;
   }
 
-  function findBargeStart(grid) {
+  function syncActiveBarge() {
+    const active = barges[activeBargeIndex];
+    if (active) {
+      bargePos = active.pos;
+      bargeRenderPos = active.renderPos;
+    }
+  }
+
+  function findBargeStarts(grid) {
+    const list = [];
     for (let r = 0; r < grid.length; r++) {
       for (let c = 0; c < grid[r].length; c++) {
         if (grid[r][c] === TILE.BARGE_START) {
-          return { r, c };
+          list.push({ pos: { r, c }, renderPos: { r, c } });
         }
       }
     }
-    return null;
+    return list;
+  }
+
+  function areAllBargesDocked() {
+    return (
+      barges.length > 0 &&
+      barges.every((b) => currentGrid[b.pos.r]?.[b.pos.c] === TILE.DESTINATION)
+    );
   }
 
   function loadLevel(levelId) {
@@ -661,8 +689,9 @@
     currentLevelId = levelId;
     currentGrid = level.grid.map((row) => row.split(""));
     hyphaeNetwork = new HyphaeNetwork(currentGrid);
-    bargePos = findBargeStart(currentGrid);
-    bargeRenderPos = bargePos ? { ...bargePos } : null;
+    barges = findBargeStarts(currentGrid);
+    activeBargeIndex = 0;
+    syncActiveBarge();
     hoverTile = null;
     selectedTile = null;
     moveCount = 0;
@@ -709,6 +738,9 @@
         const nextCell = haulQueue.shift();
         if (nextCell) {
           bargePos = { r: nextCell.r, c: nextCell.c };
+          if (barges[activeBargeIndex]) {
+            barges[activeBargeIndex].pos = bargePos;
+          }
           moveCount += 1;
           updateHudStatuses();
         }
@@ -719,11 +751,19 @@
       }
     }
 
-    if (bargePos && bargeRenderPos) {
-      bargeRenderPos.r += (bargePos.r - bargeRenderPos.r) * 0.24;
-      bargeRenderPos.c += (bargePos.c - bargeRenderPos.c) * 0.24;
+    for (const b of barges) {
+      b.renderPos.r += (b.pos.r - b.renderPos.r) * 0.24;
+      b.renderPos.c += (b.pos.c - b.renderPos.c) * 0.24;
     }
-    renderer.render(currentGrid, time, bargeRenderPos, hoverTile, selectedTile, hyphaeNetwork);
+    renderer.render(
+      currentGrid,
+      time,
+      barges,
+      activeBargeIndex,
+      hoverTile,
+      selectedTile,
+      hyphaeNetwork
+    );
     rafId = requestAnimationFrame(gameLoop);
   }
 
@@ -759,8 +799,25 @@
 
   gameCanvas.addEventListener("click", (e) => {
     if (isPaused || isComplete) return;
+    if (key === "tab" && barges.length > 1) {
+      activeBargeIndex = (activeBargeIndex + 1) % barges.length;
+      syncActiveBarge();
+      updateHudStatuses();
+      e.preventDefault();
+      return;
+    }
     const tile = getTileFromMouse(e);
     if (!tile || !bargePos) return;
+
+    const clickedBargeIdx = barges.findIndex(
+      (b) => b.pos.r === tile.r && b.pos.c === tile.c
+    );
+    if (clickedBargeIdx !== -1 && clickedBargeIdx !== activeBargeIndex) {
+      activeBargeIndex = clickedBargeIdx;
+      syncActiveBarge();
+      updateHudStatuses();
+      return;
+    }
 
     const ch = currentGrid[tile.r]?.[tile.c];
     if (ch === TILE.CAPSTAN) {
@@ -795,6 +852,13 @@
       return;
     }
     if (isPaused || isComplete) return;
+    if (key === "tab" && barges.length > 1) {
+      activeBargeIndex = (activeBargeIndex + 1) % barges.length;
+      syncActiveBarge();
+      updateHudStatuses();
+      e.preventDefault();
+      return;
+    }
     if (key === "e" || key === "enter") {
       const activeCap =
         (currentGrid[bargePos?.r]?.[bargePos?.c] === TILE.CAPSTAN &&
