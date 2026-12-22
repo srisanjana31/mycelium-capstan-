@@ -213,6 +213,11 @@
   const gameCanvas = document.getElementById("game-canvas");
   const hudDepth = document.getElementById("hud-depth");
   const hudLevelName = document.getElementById("hud-level-name");
+  const hudMoves = document.getElementById("hud-moves");
+  const hudBargeStatus = document.getElementById("hud-barge-status");
+  const hudCapstanStatus = document.getElementById("hud-capstan-status");
+  const pauseOverlay = document.getElementById("pause-overlay");
+  const btnPause = document.getElementById("btn-pause");
 
   const renderer = new GridRenderer(gameCanvas, 48);
   let currentLevelId = 1;
@@ -221,6 +226,8 @@
   let bargeRenderPos = null;
   let hoverTile = null;
   let selectedTile = null;
+  let moveCount = 0;
+  let isPaused = false;
   let rafId = null;
   let startTime = performance.now();
 
@@ -237,15 +244,46 @@
     return ch === TILE.ANCHOR || ch === TILE.CAPSTAN || ch === TILE.DESTINATION;
   }
 
+  function updateHudStatuses() {
+    hudMoves.textContent = String(moveCount);
+    if (!bargePos) return;
+    const tile = currentGrid[bargePos.r]?.[bargePos.c];
+    if (tile === TILE.DESTINATION) {
+      hudBargeStatus.textContent = "Extracted!";
+    } else if (tile === TILE.ANCHOR) {
+      hudBargeStatus.textContent = "Anchored";
+    } else if (moveCount === 0) {
+      hudBargeStatus.textContent = "Ready";
+    } else {
+      hudBargeStatus.textContent = "Navigating";
+    }
+
+    const selTile = selectedTile ? currentGrid[selectedTile.r]?.[selectedTile.c] : null;
+    if (tile === TILE.CAPSTAN || selTile === TILE.CAPSTAN) {
+      hudCapstanStatus.textContent = "Engaged";
+    } else {
+      hudCapstanStatus.textContent = "Idle";
+    }
+  }
+
+  function setPaused(paused) {
+    isPaused = paused;
+    pauseOverlay.hidden = !paused;
+    btnPause.setAttribute("aria-pressed", String(paused));
+    btnPause.textContent = paused ? "Resume" : "Pause";
+  }
+
   function tryMove(dr, dc) {
-    if (!bargePos || gameView.hidden) return false;
+    if (!bargePos || gameView.hidden || isPaused) return false;
     const nr = bargePos.r + dr;
     const nc = bargePos.c + dc;
     if (!isWalkable(nr, nc)) return false;
     bargePos = { r: nr, c: nc };
+    moveCount += 1;
     if (isInteractive(nr, nc)) {
       selectedTile = { r: nr, c: nc };
     }
+    updateHudStatuses();
     return true;
   }
 
@@ -268,8 +306,11 @@
     bargeRenderPos = bargePos ? { ...bargePos } : null;
     hoverTile = null;
     selectedTile = null;
+    moveCount = 0;
+    setPaused(false);
     hudDepth.textContent = level.depth;
     hudLevelName.textContent = level.name;
+    updateHudStatuses();
     renderer.resizeForGrid(currentGrid.length, currentGrid[0].length);
   }
 
@@ -310,11 +351,13 @@
   });
 
   gameCanvas.addEventListener("click", (e) => {
+    if (isPaused) return;
     const tile = getTileFromMouse(e);
     if (!tile || !bargePos) return;
 
     if (isInteractive(tile.r, tile.c)) {
       selectedTile = tile;
+      updateHudStatuses();
     }
 
     const dr = tile.r - bargePos.r;
@@ -327,6 +370,11 @@
   window.addEventListener("keydown", (e) => {
     if (gameView.hidden) return;
     const key = e.key.toLowerCase();
+    if (key === "p" || key === "escape") {
+      setPaused(!isPaused);
+      return;
+    }
+    if (isPaused) return;
     let moved = false;
     if (key === "arrowup" || key === "w") moved = tryMove(-1, 0);
     else if (key === "arrowdown" || key === "s") moved = tryMove(1, 0);
@@ -357,6 +405,20 @@
   document.getElementById("btn-reset-level").addEventListener("click", () => {
     loadLevel(currentLevelId);
   });
+
+  btnPause.addEventListener("click", () => {
+    setPaused(!isPaused);
+  });
+
+  document.getElementById("btn-resume").addEventListener("click", () => {
+    setPaused(false);
+  });
+
+  document.getElementById("btn-pause-restart").addEventListener("click", () => {
+    loadLevel(currentLevelId);
+  });
+
+  document.getElementById("btn-pause-menu").addEventListener("click", stop);
 
   document.getElementById("btn-back-menu").addEventListener("click", stop);
 

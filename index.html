@@ -151,6 +151,34 @@
         <span class="hud-depth" id="hud-depth">DEPTH 01</span>
         <span class="hud-level-name" id="hud-level-name">Glimmercap Grotto</span>
       </div>
+
+      <div class="hud-stats" aria-label="Gameplay Status">
+        <div class="stat-pill">
+          <span class="stat-label">MOVES</span>
+          <span class="stat-value" id="hud-moves">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">OBJECTIVE</span>
+          <span class="stat-value" id="hud-objective">Reach Dock</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">BARGE</span>
+          <span class="stat-value status-cyan" id="hud-barge-status">Ready</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">CAPSTAN</span>
+          <span class="stat-value status-amber" id="hud-capstan-status">Idle</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button class="hud-btn" id="btn-reset-level" type="button">Restart</button>
+        <button class="hud-btn" id="btn-pause" type="button" aria-pressed="false">Pause</button>
+        <button class="hud-btn" id="btn-back-menu" type="button">Menu</button>
+      </div>
+    </header>
+
+    <div class="hud-subbar">
       <div class="hud-legend" aria-label="Map Legend">
         <span class="legend-item"><i class="swatch path"></i>Path</span>
         <span class="legend-item"><i class="swatch obstacle"></i>Obstacle</span>
@@ -159,14 +187,27 @@
         <span class="legend-item"><i class="swatch barge"></i>Barge</span>
         <span class="legend-item"><i class="swatch dest"></i>Destination</span>
       </div>
-      <div class="hud-actions">
-        <button class="hud-btn" id="btn-reset-level" type="button">Reset</button>
-        <button class="hud-btn" id="btn-back-menu" type="button">Menu</button>
+      <div class="hud-hint" id="hud-hint">
+        Move: WASD / Arrows / Click adjacent tile • Select: Click Anchor or Capstan
       </div>
-    </header>
+    </div>
 
     <div class="game-stage">
       <canvas id="game-canvas"></canvas>
+      <div class="pause-overlay" id="pause-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+        <div class="pause-panel">
+          <h2 id="pause-title">EXPEDITION PAUSED</h2>
+          <p class="pause-desc">
+            Navigate the spore-lantern barge through the fungal channels to the glowing extraction dock.
+            Avoid rocky outcrops and use anchors &amp; capstans to steady your descent.
+          </p>
+          <div class="pause-actions">
+            <button class="menu-btn compact primary" id="btn-resume" type="button">Resume</button>
+            <button class="menu-btn compact" id="btn-pause-restart" type="button">Restart</button>
+            <button class="menu-btn compact" id="btn-pause-menu" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
