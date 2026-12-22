@@ -1,4 +1,101 @@
 (() => {
+  class GameAudio {
+    constructor() {
+      this.ctx = null;
+      this.enabled = true;
+      this.ambientOsc = null;
+      this.ambientGain = null;
+    }
+
+    ensureCtx() {
+      if (!this.enabled) return null;
+      try {
+        if (!this.ctx) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx.state === "suspended") {
+          this.ctx.resume();
+        }
+        return this.ctx;
+      } catch {
+        return null;
+      }
+    }
+
+    playTone(freq, duration = 0.08, type = "triangle", volume = 0.05, slideTo = null) {
+      const ctx = this.ensureCtx();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, ctx.currentTime + duration);
+      }
+      gain.gain.setValueAtTime(volume, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    }
+
+    startAmbience() {
+      const ctx = this.ensureCtx();
+      if (!ctx || this.ambientOsc) return;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 55;
+      filter.type = "lowpass";
+      filter.frequency.value = 140;
+      gain.gain.value = 0.025;
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      this.ambientOsc = osc;
+      this.ambientGain = gain;
+    }
+
+    stopAmbience() {
+      if (this.ambientOsc) {
+        try {
+          this.ambientOsc.stop();
+        } catch {}
+        this.ambientOsc = null;
+        this.ambientGain = null;
+      }
+    }
+
+    setEnabled(enabled) {
+      this.enabled = enabled;
+      if (!enabled) this.stopAmbience();
+    }
+
+    playMove() {
+      this.playTone(210, 0.09, "sine", 0.04, 260);
+    }
+
+    playRotate() {
+      this.playTone(320, 0.06, "square", 0.035, 420);
+    }
+
+    playChainLink() {
+      this.playTone(523.25, 0.14, "triangle", 0.05, 659.25);
+    }
+
+    playBlocked() {
+      this.playTone(130, 0.12, "sawtooth", 0.04, 95);
+    }
+
+    playVictory() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        setTimeout(() => this.playTone(f, 0.18, "triangle", 0.055), i * 85);
+      });
+    }
+
   const TILE = {
     VOID: ".",
     PATH: "~",
@@ -475,6 +572,7 @@
   const gameoverReason = document.getElementById("gameover-reason");
   const gameoverMoves = document.getElementById("gameover-moves");
   const btnPause = document.getElementById("btn-pause");
+  const btnHudAudio = document.getElementById("btn-hud-audio");
 
   const renderer = new GridRenderer(gameCanvas, 48);
   let currentLevelId = 1;
@@ -597,6 +695,7 @@
     victoryMoves.textContent = String(moveCount);
     btnVictoryNext.hidden = !LEVELS[currentLevelId + 1];
     victoryOverlay.hidden = false;
+    gameAudio.playVictory();
   }
 
   function triggerGameOver(reason = "Move limit reached — your spore-lanterns faded!") {
@@ -609,6 +708,7 @@
     gameoverReason.textContent = reason;
     gameoverMoves.textContent = String(moveCount);
     gameoverOverlay.hidden = false;
+    gameAudio.playGameOver();
   }
 
   function setPaused(paused) {
@@ -647,19 +747,21 @@
     if (!bargePos || gameView.hidden || isPaused || isHauling || isComplete) return false;
     const nr = bargePos.r + dr;
     const nc = bargePos.c + dc;
-    if (!isWalkable(nr, nc)) {
+    if (!isWalkable(nr, nc) || isOccupiedByOtherBarge(nr, nc, activeBargeIndex)) {
       const blockedCh = currentGrid[nr]?.[nc];
       if (blockedCh === TILE.SPORE_DEAD_END) {
         hudBargeStatus.textContent = "Spore Dead-End!";
       } else if (isBarrierTile(blockedCh)) {
         hudBargeStatus.textContent = "Barrier Closed!";
       }
+      gameAudio.playBlocked();
       return false;
     }
 
     const current = getTileCurrent(nr, nc);
     if (current && current.dr === -dr && current.dc === -dc && !isCellCoveredByLinkedChain(nr, nc)) {
       hudBargeStatus.textContent = "Opposing Current!";
+      gameAudio.playBlocked();
       return false;
     }
 
@@ -668,6 +770,7 @@
       barges[activeBargeIndex].pos = bargePos;
     }
     moveCount += 1;
+    gameAudio.playMove();
     if (isInteractive(nr, nc)) {
       selectedTile = { r: nr, c: nc };
     }
@@ -873,7 +976,13 @@
         selectedTile && selectedTile.r === tile.r && selectedTile.c === tile.c;
       selectedTile = tile;
       if (alreadySelected && hyphaeNetwork) {
-        hyphaeNetwork.rotateCapstan(tile.r, tile.c);
+        const rotated = hyphaeNetwork.rotateCapstan(tile.r, tile.c);
+        if (rotated) {
+          gameAudio.playRotate();
+          if (hyphaeNetwork.getChain(rotated).connectedAnchor) {
+            gameAudio.playChainLink();
+          }
+        }
       }
       updateHudStatuses();
     } else if (isInteractive(tile.r, tile.c)) {
@@ -925,7 +1034,13 @@
         (currentGrid[bargePos?.r]?.[bargePos?.c] === TILE.CAPSTAN && bargePos) ||
         (selectedTile && currentGrid[selectedTile.r]?.[selectedTile.c] === TILE.CAPSTAN && selectedTile);
       if (target && hyphaeNetwork) {
-        hyphaeNetwork.rotateCapstan(target.r, target.c);
+        const rotated = hyphaeNetwork.rotateCapstan(target.r, target.c);
+        if (rotated) {
+          gameAudio.playRotate();
+          if (hyphaeNetwork.getChain(rotated).connectedAnchor) {
+            gameAudio.playChainLink();
+          }
+        }
         updateHudStatuses();
         e.preventDefault();
       }
