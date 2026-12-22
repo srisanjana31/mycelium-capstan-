@@ -51,6 +51,86 @@
     },
   };
 
+  const DIRS = [
+    { name: "N", dr: -1, dc: 0 },
+    { name: "E", dr: 0, dc: 1 },
+    { name: "S", dr: 1, dc: 0 },
+    { name: "W", dr: 0, dc: -1 },
+  ];
+
+  class HyphaeNetwork {
+    constructor(grid) {
+      this.grid = grid;
+      this.capstans = new Map();
+      this.initCapstans();
+    }
+
+    key(r, c) {
+      return `${r},${c}`;
+    }
+
+    initCapstans() {
+      for (let r = 0; r < this.grid.length; r++) {
+        for (let c = 0; c < this.grid[r].length; c++) {
+          if (this.grid[r][c] === TILE.CAPSTAN) {
+            const allowedDirs = this.computeAllowedDirs(r, c);
+            this.capstans.set(this.key(r, c), {
+              r,
+              c,
+              dirIndex: allowedDirs[0] ?? 1,
+              allowedDirs,
+            });
+          }
+        }
+      }
+    }
+
+    computeAllowedDirs(r, c) {
+      const valid = [];
+      for (let i = 0; i < DIRS.length; i++) {
+        const nr = r + DIRS[i].dr;
+        const nc = c + DIRS[i].dc;
+        const ch = this.grid[nr]?.[nc];
+        if (ch && ch !== TILE.VOID && ch !== TILE.OBSTACLE) {
+          valid.push(i);
+        }
+      }
+      return valid.length > 0 ? valid : [0, 1, 2, 3];
+    }
+
+    getCapstan(r, c) {
+      return this.capstans.get(this.key(r, c)) || null;
+    }
+
+    rotateCapstan(r, c) {
+      const cap = this.getCapstan(r, c);
+      if (!cap || cap.allowedDirs.length <= 1) return null;
+      const idx = cap.allowedDirs.indexOf(cap.dirIndex);
+      cap.dirIndex = cap.allowedDirs[(idx + 1) % cap.allowedDirs.length];
+      return cap;
+    }
+
+    getChain(cap) {
+      const dir = DIRS[cap.dirIndex];
+      const cells = [];
+      let r = cap.r + dir.dr;
+      let c = cap.c + dir.dc;
+      let connectedAnchor = null;
+
+      while (r >= 0 && r < this.grid.length && c >= 0 && c < this.grid[0].length) {
+        const ch = this.grid[r][c];
+        if (ch === TILE.VOID || ch === TILE.OBSTACLE) break;
+        cells.push({ r, c });
+        if (ch === TILE.ANCHOR || ch === TILE.DESTINATION) {
+          connectedAnchor = { r, c, type: ch };
+          break;
+        }
+        r += dir.dr;
+        c += dir.dc;
+      }
+      return { cells, connectedAnchor };
+    }
+  }
   class GridRenderer {
     constructor(canvas, tileSize = 48) {
       this.canvas = canvas;
@@ -63,7 +143,7 @@
       this.canvas.height = rows * this.tileSize;
     }
 
-    render(grid, time, bargeRenderPos, hoverTile, selectedTile) {
+    render(grid, time, bargeRenderPos, hoverTile, selectedTile, network) {
       const ctx = this.ctx;
       const s = this.tileSize;
       const rows = grid.length;
@@ -81,6 +161,10 @@
         }
       }
 
+      if (network) {
+        this.drawHyphaeChains(ctx, network, s, time);
+      }
+
       if (hoverTile) {
         this.drawTileHighlight(ctx, grid, hoverTile, s, time, false);
       }
@@ -90,6 +174,44 @@
 
       if (bargeRenderPos) {
         this.drawBarge(ctx, bargeRenderPos.c * s, bargeRenderPos.r * s, s, time);
+      }
+    }
+
+    drawHyphaeChains(ctx, network, s, time) {
+      const pulse = 0.65 + 0.35 * Math.sin(time * 4);
+      for (const cap of network.capstans.values()) {
+        const { cells, connectedAnchor } = network.getChain(cap);
+        const startX = cap.c * s + s / 2;
+        const startY = cap.r * s + s / 2;
+
+        if (cells.length > 0) {
+          const last = cells[cells.length - 1];
+          const endX = last.c * s + s / 2;
+          const endY = last.r * s + s / 2;
+
+          ctx.save();
+          ctx.strokeStyle = connectedAnchor
+            ? `rgba(56, 246, 210, ${0.85 * pulse})`
+            : `rgba(245, 184, 65, ${0.55 * pulse})`;
+          ctx.lineWidth = connectedAnchor ? 3 : 2;
+          ctx.setLineDash([6, 4]);
+          ctx.lineDashOffset = -time * 18;
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          ctx.lineTo(endX, endY);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Direction indicator on capstan
+        const dir = DIRS[cap.dirIndex];
+        ctx.fillStyle = connectedAnchor ? "#38f6d2" : "#f5b841";
+        ctx.fillRect(
+          startX + dir.dc * 12 - 3,
+          startY + dir.dr * 12 - 3,
+          6,
+          6
+        );
       }
     }
 
@@ -222,6 +344,7 @@
   const renderer = new GridRenderer(gameCanvas, 48);
   let currentLevelId = 1;
   let currentGrid = [];
+  let hyphaeNetwork = null;
   let bargePos = null;
   let bargeRenderPos = null;
   let hoverTile = null;
@@ -259,8 +382,14 @@
     }
 
     const selTile = selectedTile ? currentGrid[selectedTile.r]?.[selectedTile.c] : null;
-    if (tile === TILE.CAPSTAN || selTile === TILE.CAPSTAN) {
-      hudCapstanStatus.textContent = "Engaged";
+    const activeCap =
+      (tile === TILE.CAPSTAN && hyphaeNetwork?.getCapstan(bargePos.r, bargePos.c)) ||
+      (selTile === TILE.CAPSTAN && hyphaeNetwork?.getCapstan(selectedTile.r, selectedTile.c));
+
+    if (activeCap) {
+      const chain = hyphaeNetwork.getChain(activeCap);
+      const linkText = chain.connectedAnchor ? "Linked" : "No Link";
+      hudCapstanStatus.textContent = `${DIRS[activeCap.dirIndex].name} • ${linkText}`;
     } else {
       hudCapstanStatus.textContent = "Idle";
     }
@@ -302,6 +431,7 @@
     const level = LEVELS[levelId] || LEVELS[1];
     currentLevelId = levelId;
     currentGrid = level.grid.map((row) => row.split(""));
+    hyphaeNetwork = new HyphaeNetwork(currentGrid);
     bargePos = findBargeStart(currentGrid);
     bargeRenderPos = bargePos ? { ...bargePos } : null;
     hoverTile = null;
@@ -320,7 +450,7 @@
       bargeRenderPos.r += (bargePos.r - bargeRenderPos.r) * 0.24;
       bargeRenderPos.c += (bargePos.c - bargeRenderPos.c) * 0.24;
     }
-    renderer.render(currentGrid, time, bargeRenderPos, hoverTile, selectedTile);
+    renderer.render(currentGrid, time, bargeRenderPos, hoverTile, selectedTile, hyphaeNetwork);
     rafId = requestAnimationFrame(gameLoop);
   }
 
@@ -355,7 +485,16 @@
     const tile = getTileFromMouse(e);
     if (!tile || !bargePos) return;
 
-    if (isInteractive(tile.r, tile.c)) {
+    const ch = currentGrid[tile.r]?.[tile.c];
+    if (ch === TILE.CAPSTAN) {
+      const alreadySelected =
+        selectedTile && selectedTile.r === tile.r && selectedTile.c === tile.c;
+      selectedTile = tile;
+      if (alreadySelected && hyphaeNetwork) {
+        hyphaeNetwork.rotateCapstan(tile.r, tile.c);
+      }
+      updateHudStatuses();
+    } else if (isInteractive(tile.r, tile.c)) {
       selectedTile = tile;
       updateHudStatuses();
     }
@@ -375,6 +514,17 @@
       return;
     }
     if (isPaused) return;
+    if (key === "r" || key === " ") {
+      const target =
+        (currentGrid[bargePos?.r]?.[bargePos?.c] === TILE.CAPSTAN && bargePos) ||
+        (selectedTile && currentGrid[selectedTile.r]?.[selectedTile.c] === TILE.CAPSTAN && selectedTile);
+      if (target && hyphaeNetwork) {
+        hyphaeNetwork.rotateCapstan(target.r, target.c);
+        updateHudStatuses();
+        e.preventDefault();
+      }
+      return;
+    }
     let moved = false;
     if (key === "arrowup" || key === "w") moved = tryMove(-1, 0);
     else if (key === "arrowdown" || key === "s") moved = tryMove(1, 0);
