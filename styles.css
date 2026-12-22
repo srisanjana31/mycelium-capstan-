@@ -729,12 +729,72 @@ body {
 }
 
 #game-canvas {
+  width: auto;
+  height: auto;
   max-width: 100%;
   max-height: 100%;
+  object-fit: contain;
+  touch-action: manipulation;
   border: 2px solid var(--panel-border);
   box-shadow:
     0 0 36px rgba(56, 246, 210, 0.14),
     0 14px 32px rgba(0, 0, 0, 0.75);
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+@media (max-width: 768px) {
+  .game-hud {
+    padding: 0.55rem 0.75rem;
+    gap: 0.5rem;
+  }
+
+  .hud-stats {
+    gap: 0.35rem;
+  }
+
+  .stat-pill {
+    padding: 0.25rem 0.45rem;
+    font-size: 0.62rem;
+  }
+
+  .hud-btn {
+    padding: 0.45rem 0.65rem;
+    min-height: 36px;
+    font-size: 0.68rem;
+  }
+
+  .hud-subbar {
+    padding: 0.35rem 0.75rem;
+  }
+
+  .hud-legend {
+    gap: 0.5rem;
+    font-size: 0.9rem;
+  }
+
+  .hud-hint {
+    font-size: 0.9rem;
+  }
+
+  .game-stage {
+    padding: 0.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .menu-btn {
+    padding: 0.9rem 1rem;
+    font-size: 0.9rem;
+  }
+
+  .hud-left {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .hud-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
