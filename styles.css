@@ -490,3 +490,122 @@ body {
   box-shadow: 0 0 8px var(--glow-cyan);
   animation: pulseSpore 0.8s ease-in-out infinite alternate;
 }
+
+/* Game Environment View */
+.game-view {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 50% 40%, #0b1528 0%, #05070e 85%);
+}
+
+.game-view[hidden] {
+  display: none;
+}
+
+.game-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  padding: 0.75rem 1.25rem;
+  background: rgba(8, 13, 25, 0.92);
+  border-bottom: 2px solid var(--panel-border);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+}
+
+.hud-left {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.hud-depth {
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  color: var(--glow-violet);
+  letter-spacing: 0.1em;
+}
+
+.hud-level-name {
+  font-family: var(--font-display);
+  font-size: clamp(0.75rem, 1.4vw, 0.95rem);
+  color: var(--glow-cyan);
+}
+
+.hud-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+  color: var(--text-muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.swatch.path { background: #14324a; }
+.swatch.obstacle { background: #261f33; }
+.swatch.anchor { background: #b565ff; }
+.swatch.capstan { background: #f5b841; }
+.swatch.barge { background: #38f6d2; }
+.swatch.dest { background: #4df59b; }
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.hud-btn {
+  background: rgba(16, 26, 46, 0.9);
+  border: 2px solid var(--panel-border);
+  color: var(--text-main);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  padding: 0.45rem 0.85rem;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: border-color 0.18s ease, color 0.18s ease, transform 0.15s ease;
+}
+
+.hud-btn:hover {
+  border-color: var(--glow-cyan);
+  color: var(--glow-cyan);
+  transform: translateY(-1px);
+}
+
+.game-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  overflow: hidden;
+}
+
+#game-canvas {
+  max-width: 100%;
+  max-height: 100%;
+  border: 2px solid var(--panel-border);
+  box-shadow:
+    0 0 36px rgba(56, 246, 210, 0.14),
+    0 14px 32px rgba(0, 0, 0, 0.75);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}

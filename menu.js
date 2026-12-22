@@ -300,6 +300,9 @@
   document.getElementById("btn-play").addEventListener("click", () => {
     playTone(660, 0.12, "square");
     showToast("Descending into Depth 01: Glimmercap Grotto...");
+    if (window.MyceliumGame) {
+      window.MyceliumGame.start(1);
+    }
   });
 
   document.getElementById("btn-how-to-play").addEventListener("click", () => {
@@ -324,11 +327,14 @@
 
   document.querySelectorAll(".level-card:not(:disabled)").forEach((card) => {
     card.addEventListener("click", () => {
-      const levelNum = card.getAttribute("data-level");
+      const levelNum = Number(card.getAttribute("data-level"));
       const levelName = card.querySelector(".level-name").textContent;
       playTone(620, 0.1, "square");
       closeModal("modal-level-select");
       showToast(`Selected Depth 0${levelNum}: ${levelName}`);
+      if (window.MyceliumGame) {
+        window.MyceliumGame.start(levelNum);
+      }
     });
   });
 
