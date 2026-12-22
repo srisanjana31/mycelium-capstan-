@@ -524,14 +524,24 @@
     hudMoves.textContent = String(moveCount);
     if (!bargePos) return;
     const tile = currentGrid[bargePos.r]?.[bargePos.c];
+    const dockedCount = barges.filter(
+      (b) => currentGrid[b.pos.r]?.[b.pos.c] === TILE.DESTINATION
+    ).length;
+
     if (areAllBargesDocked()) {
       hudBargeStatus.textContent = "All Extracted!";
       if (hudObjective) hudObjective.textContent = "Dock Reached!";
       triggerVictory();
+    } else if (barges.length > 1) {
+      if (hudObjective) hudObjective.textContent = `${dockedCount}/${barges.length} Docked`;
+      if (tile === TILE.DESTINATION) {
+        hudBargeStatus.textContent = `Barge ${activeBargeIndex + 1} Docked`;
+      } else if (barges[activeBargeIndex]?.isHauling) {
+        hudBargeStatus.textContent = `Barge ${activeBargeIndex + 1} Hauling`;
+      } else {
+        hudBargeStatus.textContent = `Barge ${activeBargeIndex + 1} Active`;
+      }
     } else if (tile === TILE.DESTINATION) {
-      hudBargeStatus.textContent = `Barge ${activeBargeIndex + 1} Docked`;
-      if (hudObjective) hudObjective.textContent = "Dock Remaining";
-    } else if (isHauling) {
       hudBargeStatus.textContent = "Hauling...";
     } else if (tile === TILE.ANCHOR) {
       hudBargeStatus.textContent = "Anchored";
@@ -644,15 +654,16 @@
   }
 
   function haulBargeAlongCapstan(cap) {
-    if (!cap || !hyphaeNetwork || isHauling || isPaused) return false;
+    const active = barges[activeBargeIndex];
+    if (!cap || !hyphaeNetwork || !active || active.isHauling || isPaused) return false;
     const chain = hyphaeNetwork.getChain(cap);
     if (!chain.connectedAnchor || chain.cells.length === 0) {
       hudBargeStatus.textContent = "Route Blocked!";
       return false;
     }
-    haulQueue = [...chain.cells];
-    isHauling = true;
-    haulTimer = 0;
+    active.haulQueue = [...chain.cells];
+    active.isHauling = true;
+    active.haulTimer = 0;
     updateHudStatuses();
     return true;
   }
@@ -670,11 +681,23 @@
     for (let r = 0; r < grid.length; r++) {
       for (let c = 0; c < grid[r].length; c++) {
         if (grid[r][c] === TILE.BARGE_START) {
-          list.push({ pos: { r, c }, renderPos: { r, c } });
+          list.push({
+            pos: { r, c },
+            renderPos: { r, c },
+            isHauling: false,
+            haulQueue: [],
+            haulTimer: 0,
+          });
         }
       }
     }
     return list;
+  }
+
+  function isOccupiedByOtherBarge(r, c, selfIndex) {
+    return barges.some(
+      (b, idx) => idx !== selfIndex && b.pos.r === r && b.pos.c === c
+    );
   }
 
   function areAllBargesDocked() {
@@ -731,22 +754,24 @@
       }
     }
 
-    if (isHauling && !isPaused) {
-      haulTimer += dt;
-      if (haulTimer >= 0.14) {
-        haulTimer = 0;
-        const nextCell = haulQueue.shift();
-        if (nextCell) {
-          bargePos = { r: nextCell.r, c: nextCell.c };
-          if (barges[activeBargeIndex]) {
-            barges[activeBargeIndex].pos = bargePos;
+    if (!isPaused && !isComplete) {
+      for (let i = 0; i < barges.length; i++) {
+        const b = barges[i];
+        if (!b.isHauling) continue;
+        b.haulTimer += dt;
+        if (b.haulTimer >= 0.14) {
+          b.haulTimer = 0;
+          const nextCell = b.haulQueue.shift();
+          if (nextCell && !isOccupiedByOtherBarge(nextCell.r, nextCell.c, i)) {
+            b.pos = { r: nextCell.r, c: nextCell.c };
+            if (i === activeBargeIndex) bargePos = b.pos;
+            moveCount += 1;
+            updateHudStatuses();
           }
-          moveCount += 1;
-          updateHudStatuses();
-        }
-        if (haulQueue.length === 0) {
-          isHauling = false;
-          updateHudStatuses();
+          if (b.haulQueue.length === 0) {
+            b.isHauling = false;
+            updateHudStatuses();
+          }
         }
       }
     }
