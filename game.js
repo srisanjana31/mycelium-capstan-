@@ -1123,5 +1123,15 @@
 
   document.getElementById("btn-back-menu").addEventListener("click", stop);
 
+  if (btnHudAudio) {
+    btnHudAudio.addEventListener("click", () => {
+      const next = !gameAudio.enabled;
+      gameAudio.setEnabled(next);
+      if (next && !gameView.hidden) gameAudio.startAmbience();
+      btnHudAudio.textContent = next ? "SFX: ON" : "SFX: OFF";
+      btnHudAudio.setAttribute("aria-pressed", String(!next));
+    });
+  }
+
   window.MyceliumGame = { start, stop, loadLevel };
 })();
