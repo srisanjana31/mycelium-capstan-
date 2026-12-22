@@ -707,6 +707,15 @@ body {
   color: #4df59b;
 }
 
+.gameover-panel {
+  border-color: #ff5c7a;
+  box-shadow: 0 0 32px rgba(255, 92, 122, 0.28);
+}
+
+.gameover-panel h2 {
+  color: #ff5c7a;
+}
+
 .victory-stats {
   display: inline-flex;
   align-items: center;

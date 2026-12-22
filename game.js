@@ -24,6 +24,7 @@
     1: {
       depth: "DEPTH 01",
       name: "THE FIRST ANCHOR",
+      maxMoves: 25,
       hint: "Tutorial: Move (WASD/Arrows) to Capstan (C), press R/Space to align with Anchor (A), E/Enter to haul, and avoid Spore Dead-Ends (X)!",
       grid: [
         "............",
@@ -37,6 +38,7 @@
     2: {
       depth: "DEPTH 02",
       name: "THE SPLIT CURRENTS",
+      maxMoves: 40,
       hint: "Dual-Lane Puzzle: Press TAB or click a barge to switch. Align both Capstans (C) and time Red/Amber/Cyan barriers to dock both barges!",
       grid: [
         "............",
@@ -469,6 +471,9 @@
   const victorySubtitle = document.getElementById("victory-subtitle");
   const victoryMoves = document.getElementById("victory-moves");
   const btnVictoryNext = document.getElementById("btn-victory-next");
+  const gameoverOverlay = document.getElementById("gameover-overlay");
+  const gameoverReason = document.getElementById("gameover-reason");
+  const gameoverMoves = document.getElementById("gameover-moves");
   const btnPause = document.getElementById("btn-pause");
 
   const renderer = new GridRenderer(gameCanvas, 48);
@@ -521,7 +526,9 @@
   }
 
   function updateHudStatuses() {
-    hudMoves.textContent = String(moveCount);
+    const level = LEVELS[currentLevelId] || LEVELS[1];
+    const maxMoves = level.maxMoves || 35;
+    hudMoves.textContent = `${moveCount}/${maxMoves}`;
     if (!bargePos) return;
     const tile = currentGrid[bargePos.r]?.[bargePos.c];
     const dockedCount = barges.filter(
@@ -532,6 +539,9 @@
       hudBargeStatus.textContent = "All Extracted!";
       if (hudObjective) hudObjective.textContent = "Dock Reached!";
       triggerVictory();
+    } else if (moveCount >= maxMoves) {
+      hudBargeStatus.textContent = "Out of Moves!";
+      triggerGameOver();
     } else if (barges.length > 1) {
       if (hudObjective) hudObjective.textContent = `${dockedCount}/${barges.length} Docked`;
       if (tile === TILE.DESTINATION) {
@@ -587,6 +597,18 @@
     victoryMoves.textContent = String(moveCount);
     btnVictoryNext.hidden = !LEVELS[currentLevelId + 1];
     victoryOverlay.hidden = false;
+  }
+
+  function triggerGameOver(reason = "Move limit reached — your spore-lanterns faded!") {
+    if (isComplete) return;
+    isComplete = true;
+    for (const b of barges) {
+      b.isHauling = false;
+      b.haulQueue = [];
+    }
+    gameoverReason.textContent = reason;
+    gameoverMoves.textContent = String(moveCount);
+    gameoverOverlay.hidden = false;
   }
 
   function setPaused(paused) {
@@ -722,6 +744,7 @@
     isHauling = false;
     haulQueue = [];
     victoryOverlay.hidden = true;
+    gameoverOverlay.hidden = true;
     setPaused(false);
     hudDepth.textContent = level.depth;
     hudLevelName.textContent = level.name;
@@ -976,6 +999,12 @@
   });
 
   document.getElementById("btn-victory-menu").addEventListener("click", stop);
+
+  document.getElementById("btn-gameover-retry").addEventListener("click", () => {
+    loadLevel(currentLevelId);
+  });
+
+  document.getElementById("btn-gameover-menu").addEventListener("click", stop);
 
   document.getElementById("btn-back-menu").addEventListener("click", stop);
 

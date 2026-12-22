@@ -228,6 +228,21 @@
           </div>
         </div>
       </div>
+
+      <div class="pause-overlay" id="gameover-overlay" role="dialog" aria-modal="true" aria-labelledby="gameover-title" hidden>
+        <div class="pause-panel gameover-panel">
+          <h2 id="gameover-title">EXPEDITION FAILED</h2>
+          <p class="pause-desc" id="gameover-reason">Move limit reached — your spore-lanterns faded!</p>
+          <div class="victory-stats">
+            <span class="stat-label">TOTAL MOVES:</span>
+            <span class="stat-value status-amber" id="gameover-moves">0</span>
+          </div>
+          <div class="pause-actions">
+            <button class="menu-btn compact primary" id="btn-gameover-retry" type="button">Retry Level</button>
+            <button class="menu-btn compact" id="btn-gameover-menu" type="button">Main Menu</button>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
