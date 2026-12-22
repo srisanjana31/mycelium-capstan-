@@ -4,11 +4,21 @@
     PATH: "~",
     OBSTACLE: "#",
     SPORE_DEAD_END: "X",
+    BARRIER_RED: "1",
+    BARRIER_AMBER: "2",
+    BARRIER_CYAN: "3",
     ANCHOR: "A",
     CAPSTAN: "C",
+    BARRIER_OPEN: "O",
     BARGE_START: "B",
     DESTINATION: "D",
   };
+
+  const BARRIER_PHASES = [
+    { name: "RED", tile: TILE.BARRIER_RED, color: "#ff5c7a" },
+    { name: "AMBER", tile: TILE.BARRIER_AMBER, color: "#f5b841" },
+    { name: "CYAN", tile: TILE.BARRIER_CYAN, color: "#38f6d2" },
+  ];
 
   const LEVELS = {
     1: {
@@ -29,10 +39,10 @@
       name: "Spore-Veil Chasm",
       grid: [
         "............",
-        ".B~~#~~~A~D.",
+        ".B~1#~~~A~D.",
         ".~~##~C~~~X.",
-        ".~A~~~#~~~~.",
-        ".~~~X~~~C~~.",
+        ".~A~2~#~~~~.",
+        ".~~~X~3~C~~.",
         ".#~~~~A~~~~.",
         "............",
       ],
@@ -42,9 +52,9 @@
       name: "The Mycelial Loom",
       grid: [
         "............",
-        ".B~A~~#~~~D.",
+        ".B~A~1#~~3D.",
         ".~~~C~~~X~~.",
-        ".~#~~~A~~~~.",
+        ".~#~2~A~~~~.",
         ".~~~#~~~C~#.",
         ".~A~~~X~~~~.",
         "............",
@@ -120,7 +130,14 @@
 
       while (r >= 0 && r < this.grid.length && c >= 0 && c < this.grid[0].length) {
         const ch = this.grid[r][c];
-        if (ch === TILE.VOID || ch === TILE.OBSTACLE || ch === TILE.SPORE_DEAD_END) break;
+        if (
+          ch === TILE.VOID ||
+          ch === TILE.OBSTACLE ||
+          ch === TILE.SPORE_DEAD_END ||
+          (isBarrierTile(ch) && !isBarrierOpen(ch))
+        ) {
+          break;
+        }
         cells.push({ r, c });
         if (ch === TILE.ANCHOR || ch === TILE.DESTINATION) {
           connectedAnchor = { r, c, type: ch };
@@ -161,6 +178,10 @@
         isNetworkValid:
           this.capstans.size > 0 && linkedCapstans === this.capstans.size,
       };
+    if (hudBarrierStatus) {
+      const phase = BARRIER_PHASES[barrierPhaseIndex];
+      hudBarrierStatus.textContent = phase.name;
+      hudBarrierStatus.style.color = phase.color;
     }
   }
   class GridRenderer {
@@ -361,6 +382,24 @@
         ctx.fillRect(cx - 3, cy - 9, 6, 3);
         ctx.fillStyle = `rgba(255, 180, 195, ${pulse})`;
         ctx.fillRect(cx - 2, cy - 4, 2, 2);
+      } else if (isBarrierTile(ch)) {
+        const phase = BARRIER_PHASES.find((p) => p.tile === ch);
+        const open = isBarrierOpen(ch);
+        ctx.save();
+        ctx.strokeStyle = phase.color;
+        ctx.lineWidth = open ? 1.5 : 3;
+        if (open) {
+          ctx.globalAlpha = 0.28;
+          ctx.setLineDash([4, 4]);
+          ctx.strokeRect(x + 6, y + 6, s - 12, s - 12);
+        } else {
+          ctx.globalAlpha = 0.85;
+          ctx.fillStyle = phase.color;
+          ctx.fillRect(x + 8, y + 8, s - 16, s - 16);
+          ctx.globalAlpha = 1;
+          ctx.strokeRect(x + 6, y + 6, s - 12, s - 12);
+        }
+        ctx.restore();
       } else if (ch === TILE.ANCHOR) {
         const pulse = 0.65 + 0.35 * Math.sin(time * 3);
         ctx.fillStyle = `rgba(181, 101, 255, ${0.22 * pulse})`;
@@ -403,6 +442,10 @@
       // Spore lantern core
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(x + s / 2 - 3, y + s / 2 - 3 + bob, 6, 6);
+    if (hudBarrierStatus) {
+      const phase = BARRIER_PHASES[barrierPhaseIndex];
+      hudBarrierStatus.textContent = phase.name;
+      hudBarrierStatus.style.color = phase.color;
     }
   }
 
@@ -416,6 +459,7 @@
   const hudObjective = document.getElementById("hud-objective");
   const hudBargeStatus = document.getElementById("hud-barge-status");
   const hudCapstanStatus = document.getElementById("hud-capstan-status");
+  const hudBarrierStatus = document.getElementById("hud-barrier-status");
   const pauseOverlay = document.getElementById("pause-overlay");
   const victoryOverlay = document.getElementById("victory-overlay");
   const victorySubtitle = document.getElementById("victory-subtitle");
@@ -439,7 +483,21 @@
   let haulTimer = 0;
   let currentShiftPhase = 0;
   let currentShiftTimer = 0;
+  let barrierPhaseIndex = 0;
+  let barrierTimer = 0;
   let rafId = null;
+
+  function isBarrierTile(ch) {
+    return (
+      ch === TILE.BARRIER_RED ||
+      ch === TILE.BARRIER_AMBER ||
+      ch === TILE.BARRIER_CYAN
+    );
+  }
+
+  function isBarrierOpen(ch) {
+    return BARRIER_PHASES[barrierPhaseIndex].tile === ch;
+  }
   let startTime = performance.now();
 
   function isWalkable(r, c) {
@@ -447,6 +505,7 @@
       return false;
     }
     const ch = currentGrid[r][c];
+    if (isBarrierTile(ch)) return isBarrierOpen(ch);
     return ch !== TILE.VOID && ch !== TILE.OBSTACLE && ch !== TILE.SPORE_DEAD_END;
   }
 
@@ -492,6 +551,10 @@
         : `Idle (${netStatus.connectedAnchors.size}/${netStatus.totalAnchors})`;
     } else {
       hudCapstanStatus.textContent = "Idle";
+    if (hudBarrierStatus) {
+      const phase = BARRIER_PHASES[barrierPhaseIndex];
+      hudBarrierStatus.textContent = phase.name;
+      hudBarrierStatus.style.color = phase.color;
     }
   }
 
@@ -544,8 +607,11 @@
     const nr = bargePos.r + dr;
     const nc = bargePos.c + dc;
     if (!isWalkable(nr, nc)) {
-      if (currentGrid[nr]?.[nc] === TILE.SPORE_DEAD_END) {
+      const blockedCh = currentGrid[nr]?.[nc];
+      if (blockedCh === TILE.SPORE_DEAD_END) {
         hudBargeStatus.textContent = "Spore Dead-End!";
+      } else if (isBarrierTile(blockedCh)) {
+        hudBargeStatus.textContent = "Barrier Closed!";
       }
       return false;
     }
@@ -622,11 +688,17 @@
     lastFrameTime = now;
     const time = (now - startTime) / 1000;
 
-    if (!isPaused) {
+    if (!isPaused && !isComplete) {
       currentShiftTimer += dt;
       if (currentShiftTimer >= 6) {
         currentShiftTimer = 0;
         currentShiftPhase += 1;
+      }
+      barrierTimer += dt;
+      if (barrierTimer >= 4.5) {
+        barrierTimer = 0;
+        barrierPhaseIndex = (barrierPhaseIndex + 1) % BARRIER_PHASES.length;
+        updateHudStatuses();
       }
     }
 
@@ -673,6 +745,10 @@
       gameCanvas.style.cursor = "pointer";
     } else {
       gameCanvas.style.cursor = "default";
+    if (hudBarrierStatus) {
+      const phase = BARRIER_PHASES[barrierPhaseIndex];
+      hudBarrierStatus.textContent = phase.name;
+      hudBarrierStatus.style.color = phase.color;
     }
   });
 
@@ -704,6 +780,10 @@
     const dc = tile.c - bargePos.c;
     if (Math.abs(dr) + Math.abs(dc) === 1) {
       tryMove(dr, dc);
+    if (hudBarrierStatus) {
+      const phase = BARRIER_PHASES[barrierPhaseIndex];
+      hudBarrierStatus.textContent = phase.name;
+      hudBarrierStatus.style.color = phase.color;
     }
   });
 
@@ -754,6 +834,10 @@
     if (!rafId) {
       startTime = performance.now();
       rafId = requestAnimationFrame(gameLoop);
+    if (hudBarrierStatus) {
+      const phase = BARRIER_PHASES[barrierPhaseIndex];
+      hudBarrierStatus.textContent = phase.name;
+      hudBarrierStatus.style.color = phase.color;
     }
   }
 
@@ -763,6 +847,10 @@
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = null;
+    if (hudBarrierStatus) {
+      const phase = BARRIER_PHASES[barrierPhaseIndex];
+      hudBarrierStatus.textContent = phase.name;
+      hudBarrierStatus.style.color = phase.color;
     }
   }
 
@@ -787,6 +875,10 @@
   btnVictoryNext.addEventListener("click", () => {
     if (LEVELS[currentLevelId + 1]) {
       loadLevel(currentLevelId + 1);
+    if (hudBarrierStatus) {
+      const phase = BARRIER_PHASES[barrierPhaseIndex];
+      hudBarrierStatus.textContent = phase.name;
+      hudBarrierStatus.style.color = phase.color;
     }
   });
 
