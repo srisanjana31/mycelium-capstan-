@@ -63,7 +63,7 @@
       this.canvas.height = rows * this.tileSize;
     }
 
-    render(grid, time, bargePos) {
+    render(grid, time, bargeRenderPos, hoverTile, selectedTile) {
       const ctx = this.ctx;
       const s = this.tileSize;
       const rows = grid.length;
@@ -81,9 +81,46 @@
         }
       }
 
-      if (bargePos) {
-        this.drawBarge(ctx, bargePos.c * s, bargePos.r * s, s, time);
+      if (hoverTile) {
+        this.drawTileHighlight(ctx, grid, hoverTile, s, time, false);
       }
+      if (selectedTile) {
+        this.drawTileHighlight(ctx, grid, selectedTile, s, time, true);
+      }
+
+      if (bargeRenderPos) {
+        this.drawBarge(ctx, bargeRenderPos.c * s, bargeRenderPos.r * s, s, time);
+      }
+    }
+
+    drawTileHighlight(ctx, grid, tile, s, time, isSelected) {
+      const { r, c } = tile;
+      const ch = grid[r]?.[c];
+      if (!ch) return;
+
+      const x = c * s;
+      const y = r * s;
+      const isInteractive =
+        ch === TILE.ANCHOR || ch === TILE.CAPSTAN || ch === TILE.DESTINATION;
+      const isBlocked = ch === TILE.VOID || ch === TILE.OBSTACLE;
+
+      const pulse = 0.7 + 0.3 * Math.sin(time * 5);
+      ctx.save();
+      if (isSelected) {
+        ctx.strokeStyle = `rgba(245, 184, 65, ${pulse})`;
+        ctx.lineWidth = 2.5;
+      } else if (isInteractive) {
+        ctx.strokeStyle = `rgba(56, 246, 210, ${pulse})`;
+        ctx.lineWidth = 2;
+      } else if (isBlocked) {
+        ctx.strokeStyle = "rgba(255, 92, 122, 0.45)";
+        ctx.lineWidth = 1.5;
+      } else {
+        ctx.strokeStyle = "rgba(56, 246, 210, 0.4)";
+        ctx.lineWidth = 1.5;
+      }
+      ctx.strokeRect(x + 2, y + 2, s - 4, s - 4);
+      ctx.restore();
     }
 
     drawBaseTile(ctx, ch, x, y, s, time, r, c) {
@@ -181,8 +218,36 @@
   let currentLevelId = 1;
   let currentGrid = [];
   let bargePos = null;
+  let bargeRenderPos = null;
+  let hoverTile = null;
+  let selectedTile = null;
   let rafId = null;
   let startTime = performance.now();
+
+  function isWalkable(r, c) {
+    if (r < 0 || r >= currentGrid.length || c < 0 || c >= currentGrid[0].length) {
+      return false;
+    }
+    const ch = currentGrid[r][c];
+    return ch !== TILE.VOID && ch !== TILE.OBSTACLE;
+  }
+
+  function isInteractive(r, c) {
+    const ch = currentGrid[r]?.[c];
+    return ch === TILE.ANCHOR || ch === TILE.CAPSTAN || ch === TILE.DESTINATION;
+  }
+
+  function tryMove(dr, dc) {
+    if (!bargePos || gameView.hidden) return false;
+    const nr = bargePos.r + dr;
+    const nc = bargePos.c + dc;
+    if (!isWalkable(nr, nc)) return false;
+    bargePos = { r: nr, c: nc };
+    if (isInteractive(nr, nc)) {
+      selectedTile = { r: nr, c: nc };
+    }
+    return true;
+  }
 
   function findBargeStart(grid) {
     for (let r = 0; r < grid.length; r++) {
@@ -200,6 +265,9 @@
     currentLevelId = levelId;
     currentGrid = level.grid.map((row) => row.split(""));
     bargePos = findBargeStart(currentGrid);
+    bargeRenderPos = bargePos ? { ...bargePos } : null;
+    hoverTile = null;
+    selectedTile = null;
     hudDepth.textContent = level.depth;
     hudLevelName.textContent = level.name;
     renderer.resizeForGrid(currentGrid.length, currentGrid[0].length);
@@ -207,9 +275,65 @@
 
   function gameLoop(now) {
     const time = (now - startTime) / 1000;
-    renderer.render(currentGrid, time, bargePos);
+    if (bargePos && bargeRenderPos) {
+      bargeRenderPos.r += (bargePos.r - bargeRenderPos.r) * 0.24;
+      bargeRenderPos.c += (bargePos.c - bargeRenderPos.c) * 0.24;
+    }
+    renderer.render(currentGrid, time, bargeRenderPos, hoverTile, selectedTile);
     rafId = requestAnimationFrame(gameLoop);
   }
+
+  function getTileFromMouse(e) {
+    const rect = gameCanvas.getBoundingClientRect();
+    const scaleX = gameCanvas.width / rect.width;
+    const scaleY = gameCanvas.height / rect.height;
+    const c = Math.floor(((e.clientX - rect.left) * scaleX) / renderer.tileSize);
+    const r = Math.floor(((e.clientY - rect.top) * scaleY) / renderer.tileSize);
+    if (r < 0 || r >= currentGrid.length || c < 0 || c >= currentGrid[0].length) {
+      return null;
+    }
+    return { r, c };
+  }
+
+  gameCanvas.addEventListener("mousemove", (e) => {
+    hoverTile = getTileFromMouse(e);
+    if (hoverTile && (isWalkable(hoverTile.r, hoverTile.c) || isInteractive(hoverTile.r, hoverTile.c))) {
+      gameCanvas.style.cursor = "pointer";
+    } else {
+      gameCanvas.style.cursor = "default";
+    }
+  });
+
+  gameCanvas.addEventListener("mouseleave", () => {
+    hoverTile = null;
+    gameCanvas.style.cursor = "default";
+  });
+
+  gameCanvas.addEventListener("click", (e) => {
+    const tile = getTileFromMouse(e);
+    if (!tile || !bargePos) return;
+
+    if (isInteractive(tile.r, tile.c)) {
+      selectedTile = tile;
+    }
+
+    const dr = tile.r - bargePos.r;
+    const dc = tile.c - bargePos.c;
+    if (Math.abs(dr) + Math.abs(dc) === 1) {
+      tryMove(dr, dc);
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (gameView.hidden) return;
+    const key = e.key.toLowerCase();
+    let moved = false;
+    if (key === "arrowup" || key === "w") moved = tryMove(-1, 0);
+    else if (key === "arrowdown" || key === "s") moved = tryMove(1, 0);
+    else if (key === "arrowleft" || key === "a") moved = tryMove(0, -1);
+    else if (key === "arrowright" || key === "d") moved = tryMove(0, 1);
+    if (moved) e.preventDefault();
+  });
 
   function start(levelId = 1) {
     loadLevel(levelId);
