@@ -417,6 +417,10 @@
   const hudBargeStatus = document.getElementById("hud-barge-status");
   const hudCapstanStatus = document.getElementById("hud-capstan-status");
   const pauseOverlay = document.getElementById("pause-overlay");
+  const victoryOverlay = document.getElementById("victory-overlay");
+  const victorySubtitle = document.getElementById("victory-subtitle");
+  const victoryMoves = document.getElementById("victory-moves");
+  const btnVictoryNext = document.getElementById("btn-victory-next");
   const btnPause = document.getElementById("btn-pause");
 
   const renderer = new GridRenderer(gameCanvas, 48);
@@ -429,6 +433,7 @@
   let selectedTile = null;
   let moveCount = 0;
   let isPaused = false;
+  let isComplete = false;
   let isHauling = false;
   let haulQueue = [];
   let haulTimer = 0;
@@ -457,6 +462,7 @@
     if (tile === TILE.DESTINATION) {
       hudBargeStatus.textContent = "Extracted!";
       if (hudObjective) hudObjective.textContent = "Dock Reached!";
+      triggerVictory();
     } else if (isHauling) {
       hudBargeStatus.textContent = "Hauling...";
     } else if (tile === TILE.ANCHOR) {
@@ -489,7 +495,20 @@
     }
   }
 
+  function triggerVictory() {
+    if (isComplete) return;
+    isComplete = true;
+    isHauling = false;
+    haulQueue = [];
+    const level = LEVELS[currentLevelId] || LEVELS[1];
+    victorySubtitle.textContent = `${level.name} — Dock Reached!`;
+    victoryMoves.textContent = String(moveCount);
+    btnVictoryNext.hidden = !LEVELS[currentLevelId + 1];
+    victoryOverlay.hidden = false;
+  }
+
   function setPaused(paused) {
+    if (isComplete) return;
     isPaused = paused;
     pauseOverlay.hidden = !paused;
     btnPause.setAttribute("aria-pressed", String(paused));
@@ -521,7 +540,7 @@
   }
 
   function tryMove(dr, dc) {
-    if (!bargePos || gameView.hidden || isPaused || isHauling) return false;
+    if (!bargePos || gameView.hidden || isPaused || isHauling || isComplete) return false;
     const nr = bargePos.r + dr;
     const nc = bargePos.c + dc;
     if (!isWalkable(nr, nc)) {
@@ -581,8 +600,10 @@
     hoverTile = null;
     selectedTile = null;
     moveCount = 0;
+    isComplete = false;
     isHauling = false;
     haulQueue = [];
+    victoryOverlay.hidden = true;
     setPaused(false);
     hudDepth.textContent = level.depth;
     hudLevelName.textContent = level.name;
@@ -661,7 +682,7 @@
   });
 
   gameCanvas.addEventListener("click", (e) => {
-    if (isPaused) return;
+    if (isPaused || isComplete) return;
     const tile = getTileFromMouse(e);
     if (!tile || !bargePos) return;
 
@@ -693,7 +714,7 @@
       setPaused(!isPaused);
       return;
     }
-    if (isPaused) return;
+    if (isPaused || isComplete) return;
     if (key === "e" || key === "enter") {
       const activeCap =
         (currentGrid[bargePos?.r]?.[bargePos?.c] === TILE.CAPSTAN &&
@@ -762,6 +783,18 @@
   });
 
   document.getElementById("btn-pause-menu").addEventListener("click", stop);
+
+  btnVictoryNext.addEventListener("click", () => {
+    if (LEVELS[currentLevelId + 1]) {
+      loadLevel(currentLevelId + 1);
+    }
+  });
+
+  document.getElementById("btn-victory-replay").addEventListener("click", () => {
+    loadLevel(currentLevelId);
+  });
+
+  document.getElementById("btn-victory-menu").addEventListener("click", stop);
 
   document.getElementById("btn-back-menu").addEventListener("click", stop);
 
