@@ -385,6 +385,7 @@
   const hudDepth = document.getElementById("hud-depth");
   const hudLevelName = document.getElementById("hud-level-name");
   const hudMoves = document.getElementById("hud-moves");
+  const hudObjective = document.getElementById("hud-objective");
   const hudBargeStatus = document.getElementById("hud-barge-status");
   const hudCapstanStatus = document.getElementById("hud-capstan-status");
   const pauseOverlay = document.getElementById("pause-overlay");
@@ -400,6 +401,9 @@
   let selectedTile = null;
   let moveCount = 0;
   let isPaused = false;
+  let isHauling = false;
+  let haulQueue = [];
+  let haulTimer = 0;
   let rafId = null;
   let startTime = performance.now();
 
@@ -422,12 +426,18 @@
     const tile = currentGrid[bargePos.r]?.[bargePos.c];
     if (tile === TILE.DESTINATION) {
       hudBargeStatus.textContent = "Extracted!";
+      if (hudObjective) hudObjective.textContent = "Dock Reached!";
+    } else if (isHauling) {
+      hudBargeStatus.textContent = "Hauling...";
     } else if (tile === TILE.ANCHOR) {
       hudBargeStatus.textContent = "Anchored";
+      if (hudObjective) hudObjective.textContent = "Reach Dock";
     } else if (moveCount === 0) {
       hudBargeStatus.textContent = "Ready";
+      if (hudObjective) hudObjective.textContent = "Reach Dock";
     } else {
       hudBargeStatus.textContent = "Navigating";
+      if (hudObjective) hudObjective.textContent = "Reach Dock";
     }
 
     const selTile = selectedTile ? currentGrid[selectedTile.r]?.[selectedTile.c] : null;
@@ -457,7 +467,7 @@
   }
 
   function tryMove(dr, dc) {
-    if (!bargePos || gameView.hidden || isPaused) return false;
+    if (!bargePos || gameView.hidden || isPaused || isHauling) return false;
     const nr = bargePos.r + dr;
     const nc = bargePos.c + dc;
     if (!isWalkable(nr, nc)) return false;
@@ -466,6 +476,20 @@
     if (isInteractive(nr, nc)) {
       selectedTile = { r: nr, c: nc };
     }
+    updateHudStatuses();
+    return true;
+  }
+
+  function haulBargeAlongCapstan(cap) {
+    if (!cap || !hyphaeNetwork || isHauling || isPaused) return false;
+    const chain = hyphaeNetwork.getChain(cap);
+    if (!chain.connectedAnchor || chain.cells.length === 0) {
+      hudBargeStatus.textContent = "Route Blocked!";
+      return false;
+    }
+    haulQueue = [...chain.cells];
+    isHauling = true;
+    haulTimer = 0;
     updateHudStatuses();
     return true;
   }
@@ -491,6 +515,8 @@
     hoverTile = null;
     selectedTile = null;
     moveCount = 0;
+    isHauling = false;
+    haulQueue = [];
     setPaused(false);
     hudDepth.textContent = level.depth;
     hudLevelName.textContent = level.name;
@@ -498,8 +524,29 @@
     renderer.resizeForGrid(currentGrid.length, currentGrid[0].length);
   }
 
+  let lastFrameTime = performance.now();
   function gameLoop(now) {
+    const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+    lastFrameTime = now;
     const time = (now - startTime) / 1000;
+
+    if (isHauling && !isPaused) {
+      haulTimer += dt;
+      if (haulTimer >= 0.14) {
+        haulTimer = 0;
+        const nextCell = haulQueue.shift();
+        if (nextCell) {
+          bargePos = { r: nextCell.r, c: nextCell.c };
+          moveCount += 1;
+          updateHudStatuses();
+        }
+        if (haulQueue.length === 0) {
+          isHauling = false;
+          updateHudStatuses();
+        }
+      }
+    }
+
     if (bargePos && bargeRenderPos) {
       bargeRenderPos.r += (bargePos.r - bargeRenderPos.r) * 0.24;
       bargeRenderPos.c += (bargePos.c - bargeRenderPos.c) * 0.24;
@@ -568,6 +615,19 @@
       return;
     }
     if (isPaused) return;
+    if (key === "e" || key === "enter") {
+      const activeCap =
+        (currentGrid[bargePos?.r]?.[bargePos?.c] === TILE.CAPSTAN &&
+          hyphaeNetwork?.getCapstan(bargePos.r, bargePos.c)) ||
+        (selectedTile &&
+          currentGrid[selectedTile.r]?.[selectedTile.c] === TILE.CAPSTAN &&
+          hyphaeNetwork?.getCapstan(selectedTile.r, selectedTile.c));
+      if (activeCap) {
+        haulBargeAlongCapstan(activeCap);
+        e.preventDefault();
+      }
+      return;
+    }
     if (key === "r" || key === " ") {
       const target =
         (currentGrid[bargePos?.r]?.[bargePos?.c] === TILE.CAPSTAN && bargePos) ||
