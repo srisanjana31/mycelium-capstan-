@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MYCELIUM CAPSTAN — Main Menu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=VT323&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Pixel-Art Underground Fungal Forest Canvas -->
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+  <!-- Atmospheric Overlays -->
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <!-- Main Menu Shell -->
+  <main class="menu-shell" id="main-menu" role="main">
+    <header class="title-block">
+      <div class="title-emblem" aria-hidden="true">
+        <span class="emblem-spore"></span>
+        <span class="emblem-capstan">⚙</span>
+        <span class="emblem-spore"></span>
+      </div>
+      <h1 class="game-title" data-text="MYCELIUM CAPSTAN">MYCELIUM CAPSTAN</h1>
+      <p class="game-subtitle">DESCEND THE BIOLUMINESCENT ABYSS</p>
+    </header>
+
+    <nav class="menu-nav" aria-label="Main Menu">
+      <button class="menu-btn primary" id="btn-play" type="button">
+        <span class="btn-icon" aria-hidden="true">▶</span>
+        <span class="btn-label">Play Game</span>
+        <span class="btn-glow" aria-hidden="true"></span>
+      </button>
+
+      <button class="menu-btn" id="btn-how-to-play" type="button">
+        <span class="btn-icon" aria-hidden="true">?</span>
+        <span class="btn-label">How to Play</span>
+        <span class="btn-glow" aria-hidden="true"></span>
+      </button>
+
+      <button class="menu-btn" id="btn-level-select" type="button">
+        <span class="btn-icon" aria-hidden="true">◈</span>
+        <span class="btn-label">Level Select</span>
+        <span class="btn-glow" aria-hidden="true"></span>
+      </button>
+    </nav>
+
+    <footer class="menu-footer">
+      <span class="version-tag">VER 0.4.2 // DEEP-ROOT BUILD</span>
+      <button class="audio-toggle" id="btn-audio" type="button" aria-pressed="false" title="Toggle UI Synth">
+        SFX: ON
+      </button>
+    </footer>
+  </main>
+
+  <!-- How to Play Modal -->
+  <section class="modal-backdrop" id="modal-how-to-play" role="dialog" aria-modal="true" aria-labelledby="how-title" hidden>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="how-title">HOW TO PLAY</h2>
+        <button class="modal-close" data-close="modal-how-to-play" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-intro">
+          Operate the ancient subterranean capstan to lower your spore-lantern into the fungal depths.
+          Balance tension, harvest bioluminescent caps, and avoid the creeping rot.
+        </p>
+        <div class="controls-grid">
+          <div class="control-card">
+            <span class="key-badge">A / D</span>
+            <span class="control-desc">Rotate Capstan &amp; Swing</span>
+          </div>
+          <div class="control-card">
+            <span class="key-badge">W / S</span>
+            <span class="control-desc">Reel / Lower Cable</span>
+          </div>
+          <div class="control-card">
+            <span class="key-badge">SPACE</span>
+            <span class="control-desc">Pulse Spore Lantern</span>
+          </div>
+          <div class="control-card">
+            <span class="key-badge">E</span>
+            <span class="control-desc">Anchor / Harvest</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="menu-btn compact" data-close="modal-how-to-play" type="button">
+          <span class="btn-label">Back to Menu</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Level Select Modal -->
+  <section class="modal-backdrop" id="modal-level-select" role="dialog" aria-modal="true" aria-labelledby="level-title" hidden>
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="level-title">LEVEL SELECT</h2>
+        <button class="modal-close" data-close="modal-level-select" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="level-list">
+          <button class="level-card" data-level="1" type="button">
+            <span class="level-depth">DEPTH 01</span>
+            <span class="level-name">Glimmercap Grotto</span>
+            <span class="level-status unlocked">UNLOCKED</span>
+          </button>
+          <button class="level-card" data-level="2" type="button">
+            <span class="level-depth">DEPTH 02</span>
+            <span class="level-name">Spore-Veil Chasm</span>
+            <span class="level-status unlocked">UNLOCKED</span>
+          </button>
+          <button class="level-card" data-level="3" type="button">
+            <span class="level-depth">DEPTH 03</span>
+            <span class="level-name">The Mycelial Loom</span>
+            <span class="level-status unlocked">UNLOCKED</span>
+          </button>
+          <button class="level-card locked" data-level="4" type="button" disabled>
+            <span class="level-depth">DEPTH 04</span>
+            <span class="level-name">Abyssal Heartwood</span>
+            <span class="level-status">LOCKED</span>
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="menu-btn compact" data-close="modal-level-select" type="button">
+          <span class="btn-label">Back to Menu</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Launch Toast / Transition Feedback -->
+  <div class="launch-toast" id="launch-toast" role="status" aria-live="polite" hidden>
+    <span class="toast-dot"></span>
+    <span id="toast-message">Descending into Depth 01...</span>
+  </div>
+
+  <script src="menu.js"></script>
+</body>
+</html>
