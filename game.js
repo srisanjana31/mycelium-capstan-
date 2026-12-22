@@ -314,6 +314,19 @@
       ctx.fillStyle = ripple > 0.2 ? "rgba(56, 246, 210, 0.12)" : "rgba(56, 246, 210, 0.05)";
       ctx.fillRect(x + 6, y + Math.floor(s * 0.45), s - 12, 3);
 
+      // Animated shifting current indicator
+      const current = getTileCurrent(r, c);
+      if (current) {
+        const flow = ((time * 18) % 12) - 6;
+        ctx.fillStyle = "rgba(56, 246, 210, 0.38)";
+        ctx.fillRect(
+          x + s / 2 + current.dc * flow - 3,
+          y + s / 2 + current.dr * flow - 3,
+          6,
+          6
+        );
+      }
+
       // Crisp grid border
       ctx.strokeStyle = "rgba(56, 246, 210, 0.12)";
       ctx.lineWidth = 1;
@@ -404,6 +417,8 @@
   let isHauling = false;
   let haulQueue = [];
   let haulTimer = 0;
+  let currentShiftPhase = 0;
+  let currentShiftTimer = 0;
   let rafId = null;
   let startTime = performance.now();
 
@@ -466,11 +481,42 @@
     btnPause.textContent = paused ? "Resume" : "Pause";
   }
 
+  function getTileCurrent(r, c) {
+    const ch = currentGrid[r]?.[c];
+    if (ch !== TILE.PATH) return null;
+    // Shifting subterranean currents on central channels
+    if (r === 2 || r === 4) {
+      return currentShiftPhase % 2 === 0 ? DIRS[1] : DIRS[3]; // E <-> W
+    }
+    if (c === 4 || c === 8) {
+      return currentShiftPhase % 2 === 0 ? DIRS[2] : DIRS[0]; // S <-> N
+    }
+    return null;
+  }
+
+  function isCellCoveredByLinkedChain(r, c) {
+    if (!hyphaeNetwork) return false;
+    for (const cap of hyphaeNetwork.capstans.values()) {
+      const chain = hyphaeNetwork.getChain(cap);
+      if (chain.connectedAnchor && chain.cells.some((cell) => cell.r === r && cell.c === c)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function tryMove(dr, dc) {
     if (!bargePos || gameView.hidden || isPaused || isHauling) return false;
     const nr = bargePos.r + dr;
     const nc = bargePos.c + dc;
     if (!isWalkable(nr, nc)) return false;
+
+    const current = getTileCurrent(nr, nc);
+    if (current && current.dr === -dr && current.dc === -dc && !isCellCoveredByLinkedChain(nr, nc)) {
+      hudBargeStatus.textContent = "Opposing Current!";
+      return false;
+    }
+
     bargePos = { r: nr, c: nc };
     moveCount += 1;
     if (isInteractive(nr, nc)) {
@@ -529,6 +575,14 @@
     const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
     lastFrameTime = now;
     const time = (now - startTime) / 1000;
+
+    if (!isPaused) {
+      currentShiftTimer += dt;
+      if (currentShiftTimer >= 6) {
+        currentShiftTimer = 0;
+        currentShiftPhase += 1;
+      }
+    }
 
     if (isHauling && !isPaused) {
       haulTimer += dt;
