@@ -13,14 +13,14 @@
   const LEVELS = {
     1: {
       depth: "DEPTH 01",
-      name: "Glimmercap Grotto",
+      name: "THE FIRST ANCHOR",
+      hint: "Tutorial: Move (WASD/Arrows) to Capstan (C), press R/Space to align with Anchor (A), E/Enter to haul, and avoid Spore Dead-Ends (X)!",
       grid: [
         "............",
-        ".B~~~#~~~~D.",
-        ".~#~~X~~#~~.",
-        ".~A~~C~~A~~.",
+        ".B~~C~~A~~D.",
+        ".~#~~~~~~#~.",
+        ".~~~A~~X~~~.",
         ".~~~~#~~~~~.",
-        "..#~~~~~X...",
         "............",
       ],
     },
@@ -411,6 +411,7 @@
   const gameCanvas = document.getElementById("game-canvas");
   const hudDepth = document.getElementById("hud-depth");
   const hudLevelName = document.getElementById("hud-level-name");
+  const hudHint = document.getElementById("hud-hint");
   const hudMoves = document.getElementById("hud-moves");
   const hudObjective = document.getElementById("hud-objective");
   const hudBargeStatus = document.getElementById("hud-barge-status");
@@ -585,6 +586,11 @@
     setPaused(false);
     hudDepth.textContent = level.depth;
     hudLevelName.textContent = level.name;
+    if (hudHint) {
+      hudHint.textContent =
+        level.hint ||
+        "Move: WASD / Arrows / Click adjacent tile • Rotate Capstan: R / Space • Haul: E / Enter";
+    }
     updateHudStatuses();
     renderer.resizeForGrid(currentGrid.length, currentGrid[0].length);
   }
