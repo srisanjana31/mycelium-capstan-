@@ -96,6 +96,13 @@
       });
     }
 
+    playGameOver() {
+      this.playTone(160, 0.3, "sawtooth", 0.055, 55);
+    }
+  }
+
+  const gameAudio = new GameAudio();
+
   const TILE = {
     VOID: ".",
     PATH: "~",
@@ -278,13 +285,10 @@
         isNetworkValid:
           this.capstans.size > 0 && linkedCapstans === this.capstans.size,
       };
-    if (hudBarrierStatus) {
-      const phase = BARRIER_PHASES[barrierPhaseIndex];
-      hudBarrierStatus.textContent = phase.name;
-      hudBarrierStatus.style.color = phase.color;
     }
   }
-  class GridRenderer {
+
+class GridRenderer {
     constructor(canvas, tileSize = 48) {
       this.canvas = canvas;
       this.ctx = canvas.getContext("2d");
@@ -678,6 +682,8 @@
         : `Idle (${netStatus.connectedAnchors.size}/${netStatus.totalAnchors})`;
     } else {
       hudCapstanStatus.textContent = "Idle";
+    }
+
     if (hudBarrierStatus) {
       const phase = BARRIER_PHASES[barrierPhaseIndex];
       hudBarrierStatus.textContent = phase.name;
@@ -936,10 +942,6 @@
       gameCanvas.style.cursor = "pointer";
     } else {
       gameCanvas.style.cursor = "default";
-    if (hudBarrierStatus) {
-      const phase = BARRIER_PHASES[barrierPhaseIndex];
-      hudBarrierStatus.textContent = phase.name;
-      hudBarrierStatus.style.color = phase.color;
     }
   });
 
@@ -950,13 +952,6 @@
 
   gameCanvas.addEventListener("click", (e) => {
     if (isPaused || isComplete) return;
-    if (key === "tab" && barges.length > 1) {
-      activeBargeIndex = (activeBargeIndex + 1) % barges.length;
-      syncActiveBarge();
-      updateHudStatuses();
-      e.preventDefault();
-      return;
-    }
     const tile = getTileFromMouse(e);
     if (!tile || !bargePos) return;
 
@@ -994,10 +989,6 @@
     const dc = tile.c - bargePos.c;
     if (Math.abs(dr) + Math.abs(dc) === 1) {
       tryMove(dr, dc);
-    if (hudBarrierStatus) {
-      const phase = BARRIER_PHASES[barrierPhaseIndex];
-      hudBarrierStatus.textContent = phase.name;
-      hudBarrierStatus.style.color = phase.color;
     }
   });
 
@@ -1061,10 +1052,6 @@
     if (!rafId) {
       startTime = performance.now();
       rafId = requestAnimationFrame(gameLoop);
-    if (hudBarrierStatus) {
-      const phase = BARRIER_PHASES[barrierPhaseIndex];
-      hudBarrierStatus.textContent = phase.name;
-      hudBarrierStatus.style.color = phase.color;
     }
   }
 
@@ -1074,10 +1061,6 @@
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = null;
-    if (hudBarrierStatus) {
-      const phase = BARRIER_PHASES[barrierPhaseIndex];
-      hudBarrierStatus.textContent = phase.name;
-      hudBarrierStatus.style.color = phase.color;
     }
   }
 
@@ -1102,10 +1085,6 @@
   btnVictoryNext.addEventListener("click", () => {
     if (LEVELS[currentLevelId + 1]) {
       loadLevel(currentLevelId + 1);
-    if (hudBarrierStatus) {
-      const phase = BARRIER_PHASES[barrierPhaseIndex];
-      hudBarrierStatus.textContent = phase.name;
-      hudBarrierStatus.style.color = phase.color;
     }
   });
 

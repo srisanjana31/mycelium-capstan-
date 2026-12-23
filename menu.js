@@ -299,9 +299,10 @@
 
   document.getElementById("btn-play").addEventListener("click", () => {
     playTone(660, 0.12, "square");
-    showToast("Descending into Depth 01: THE FIRST ANCHOR...");
     if (window.MyceliumGame) {
       window.MyceliumGame.start(1);
+    } else {
+      showToast("Descending into Depth 01: THE FIRST ANCHOR...");
     }
   });
 
